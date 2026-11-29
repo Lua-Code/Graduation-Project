@@ -18,6 +18,7 @@ class IncidentView:
     node_id: str
     priority: int
     status: IncidentStatus
+    created_tick: int
 
 
 class StrategyContext(Protocol):
