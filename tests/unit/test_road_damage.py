@@ -51,6 +51,23 @@ def _scenario(**quake: float) -> ScenarioConfig:
     return scenario.model_copy(update=update)
 
 
+def _assert_near_edges_are_certain_to_be_damaged(scenario, map_def) -> None:
+    """Precondition for tests that expect an exact outcome on NEAR_EDGES.
+
+    With closeness 1.0 and initialDamageScale 1.0 the damage probability is p = 1, and
+    every draw u in [0, 1) satisfies u < p. The outcome then follows from the rule alone,
+    whatever the seed. If the fixture map or scenario changes, fail here, clearly.
+    """
+    quake = scenario.earthquake
+    assert quake.initialDamageScale == 1.0
+    radius = DEFAULT_RULE.affected_radius_meters(quake.magnitude)
+    pos = {n.nodeId: (n.x, n.y) for n in map_def.nodes}
+    for edge in map_def.edges:
+        if edge.edgeId in NEAR_EDGES:
+            closeness = edge_closeness(edge, pos, (quake.epicenterX, quake.epicenterY), radius)
+            assert closeness == 1.0, f"{edge.edgeId} closeness {closeness}, expected 1.0"
+
+
 def _initial_states(map_def: MapDefinition) -> dict[str, EdgeState]:
     return {e.edgeId: e.state for e in map_def.edges}
 
@@ -157,10 +174,14 @@ def test_zero_damage_scale_damages_nothing():
         assert generate_road_damage_schedule(scenario, map_def).events == ()
 
 
-def test_blocked_share_one_blocks_every_damaged_road_with_no_collapse():
+@pytest.mark.parametrize("seed", [0, 7, 42, 999])
+def test_blocked_share_one_blocks_every_damaged_road_with_no_collapse(seed):
     _, map_def = _fixture()
+    scenario = _scenario(seed=seed)
+    _assert_near_edges_are_certain_to_be_damaged(scenario, map_def)
+
     rule = RoadDamageRule(blocked_share=1.0, secondary_collapse_probability=1.0)
-    schedule = generate_road_damage_schedule(_scenario(), map_def, rule)
+    schedule = generate_road_damage_schedule(scenario, map_def, rule)
     assert _summary(schedule) == [(0, e, "blocked", "initial_damage") for e in sorted(NEAR_EDGES)]
 
 
@@ -188,18 +209,37 @@ def test_events_sorted_by_tick_then_edge():
         assert list(events) == sorted(events, key=lambda e: (e.tick, e.edge_id))
 
 
-def test_already_degraded_road_gets_no_tick0_event_but_may_collapse():
-    scenario, map_def = _fixture()
+def _with_map_states(map_def: MapDefinition, edge_ids, state: EdgeState) -> MapDefinition:
     edges = tuple(
-        e.model_copy(update={"state": EdgeState.DEGRADED}) if e.edgeId in NEAR_EDGES else e
-        for e in map_def.edges
+        e.model_copy(update={"state": state}) if e.edgeId in edge_ids else e for e in map_def.edges
     )
+    return map_def.model_copy(update={"edges": edges})
+
+
+@pytest.mark.parametrize("seed", [0, 7, 42, 999])
+def test_already_degraded_road_that_draws_damage_gets_no_tick0_event_but_collapses(seed):
+    _, map_def = _fixture()
+    scenario = _scenario(seed=seed)
+    _assert_near_edges_are_certain_to_be_damaged(scenario, map_def)
+
+    # Every near road draws DEGRADED (p = 1, blocked_share 0). It is already DEGRADED in
+    # the map, so there is no tick-0 event, but it drew damage, so it collapses.
     rule = RoadDamageRule(blocked_share=0.0, secondary_collapse_probability=1.0)
-    schedule = generate_road_damage_schedule(
-        scenario, map_def.model_copy(update={"edges": edges}), rule
-    )
+    degraded_map = _with_map_states(map_def, NEAR_EDGES, EdgeState.DEGRADED)
+    schedule = generate_road_damage_schedule(scenario, degraded_map, rule)
     assert all(e.cause is DamageCause.SECONDARY_COLLAPSE for e in schedule.events)
     assert {e.edge_id for e in schedule.events} == NEAR_EDGES
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_map_degraded_road_that_draws_no_damage_never_collapses(seed):
+    # FAR_EDGES are outside the radius (p = 0), so they never draw damage. Secondary
+    # collapse only applies to roads the earthquake damaged, even with probability 1.
+    _, map_def = _fixture()
+    rule = RoadDamageRule(secondary_collapse_probability=1.0)
+    degraded_map = _with_map_states(map_def, FAR_EDGES, EdgeState.DEGRADED)
+    schedule = generate_road_damage_schedule(_scenario(seed=seed), degraded_map, rule)
+    assert {e.edge_id for e in schedule.events}.isdisjoint(FAR_EDGES)
 
 
 def test_closeness_uses_distance_to_road_segment_not_midpoint():

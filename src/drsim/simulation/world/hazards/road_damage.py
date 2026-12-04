@@ -1,5 +1,11 @@
 """Seeded earthquake road damage, materialised into a fixed schedule (Module B).
 
+This module generates a load-time schedule. ``generate_road_damage_schedule`` is called
+once by the scenario loader (once B2 lands), and its events are applied by the engine's
+scheduled-events phase (``load_scheduled_events``, ADR-0003). It is NOT run by
+``apply_hazards``: road damage is pre-generated, so it is a scheduled event, not a hazard
+computed from live state.
+
 ILLUSTRATIVE RULE, NOT PHYSICS. These parameters are not calibrated to real
 earthquakes. They exist to produce controlled, repeatable road closures for comparing
 dispatch strategies.
@@ -13,9 +19,12 @@ How it works (rule version ``RULE_VERSION``):
 3. Damage probability = ``initialDamageScale * closeness``. One uniform draw ``u``
    decides the tick-0 outcome:
    ``u < p * blocked_share`` -> BLOCKED, otherwise ``u < p`` -> DEGRADED, else no damage.
-4. A road that is DEGRADED at tick 0 may collapse to BLOCKED later, with probability
-   ``secondary_collapse_probability``, at a tick drawn uniformly from
-   ``[secondary_collapse_min_tick, secondary_collapse_max_tick]``.
+4. A road that drew damage in step 3 and is DEGRADED after tick 0 may collapse to
+   BLOCKED later, with probability ``secondary_collapse_probability``, at a tick drawn
+   uniformly from ``[secondary_collapse_min_tick, secondary_collapse_max_tick]``.
+   Secondary collapse only applies to roads that drew damage. A road that is DEGRADED in
+   the map but drew no damage (for example, outside the radius) never collapses: the
+   earthquake did not touch it.
 
 Determinism (D3, D8):
 
@@ -27,8 +36,8 @@ Determinism (D3, D8):
 * Damage only ever worsens a road (OPEN < DEGRADED < BLOCKED); it never repairs one.
 
 The engine owns ``SimulationState.edge_states``. ``road_changes_at`` only returns the
-changes due at a tick; the engine applies them in the hazard phase (tick phase 5) and
-records an ``EDGE_STATE_CHANGED`` event for each one.
+changes due at a tick; the engine applies them in the scheduled-events phase (ADR-0003)
+and records an ``EDGE_STATE_CHANGED`` event for each one.
 """
 
 import math
@@ -151,7 +160,7 @@ def generate_road_damage_schedule(
 ) -> RoadDamageSchedule:
     """Materialise the scenario's earthquake road damage into a fixed schedule.
 
-    Call once when the scenario is loaded. The same scenario, map and rule always
+    Generator; the loader calls it once B2 lands. The same scenario, map and rule always
     produce the same schedule.
     """
     quake = scenario.earthquake
@@ -178,7 +187,7 @@ def generate_road_damage_schedule(
         elif u_damage < p:
             drawn = EdgeState.DEGRADED
         else:
-            continue
+            continue  # no damage drawn: no tick-0 event and no secondary collapse
 
         state_after_tick0 = edge.state
         if _worse(drawn, edge.state):
@@ -206,7 +215,7 @@ def road_changes_at(
     edge_states: Mapping[str, EdgeState],
     tick: int,
 ) -> tuple[EdgeStateChange, ...]:
-    """Changes due at ``tick`` for the hazard phase, in stable edge-ID order.
+    """Changes due at ``tick`` for the scheduled-events phase, in stable edge-ID order.
 
     Pure: does not modify ``edge_states``. An event that would not worsen the road's
     current state is skipped, so damage never repairs a road.
