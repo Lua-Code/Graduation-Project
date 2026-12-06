@@ -68,6 +68,21 @@ def _assert_near_edges_are_certain_to_be_damaged(scenario, map_def) -> None:
             assert closeness == 1.0, f"{edge.edgeId} closeness {closeness}, expected 1.0"
 
 
+def _assert_far_edges_are_certain_to_be_undamaged(scenario, map_def) -> None:
+    """Precondition for tests that expect FAR_EDGES never to draw damage.
+
+    With closeness 0.0 the damage probability is p = 0, and no draw u in [0, 1) satisfies
+    u < p. If the fixture map or scenario changes, fail here, clearly.
+    """
+    quake = scenario.earthquake
+    radius = DEFAULT_RULE.affected_radius_meters(quake.magnitude)
+    pos = {n.nodeId: (n.x, n.y) for n in map_def.nodes}
+    for edge in map_def.edges:
+        if edge.edgeId in FAR_EDGES:
+            closeness = edge_closeness(edge, pos, (quake.epicenterX, quake.epicenterY), radius)
+            assert closeness == 0.0, f"{edge.edgeId} closeness {closeness}, expected 0.0"
+
+
 def _initial_states(map_def: MapDefinition) -> dict[str, EdgeState]:
     return {e.edgeId: e.state for e in map_def.edges}
 
@@ -236,9 +251,12 @@ def test_map_degraded_road_that_draws_no_damage_never_collapses(seed):
     # FAR_EDGES are outside the radius (p = 0), so they never draw damage. Secondary
     # collapse only applies to roads the earthquake damaged, even with probability 1.
     _, map_def = _fixture()
+    scenario = _scenario(seed=seed)
+    _assert_far_edges_are_certain_to_be_undamaged(scenario, map_def)
+
     rule = RoadDamageRule(secondary_collapse_probability=1.0)
     degraded_map = _with_map_states(map_def, FAR_EDGES, EdgeState.DEGRADED)
-    schedule = generate_road_damage_schedule(_scenario(seed=seed), degraded_map, rule)
+    schedule = generate_road_damage_schedule(scenario, degraded_map, rule)
     assert {e.edge_id for e in schedule.events}.isdisjoint(FAR_EDGES)
 
 
