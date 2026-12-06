@@ -18,7 +18,8 @@ at run time and `load_scheduled_events` is a placeholder.
    `ScenarioLoadError` listing every problem. There is no warning mode and no opt-out flag.
 2. Duplicate unit and incident IDs are enforced in `ScenarioConfig` (separate card).
 3. The loader calls `generate_road_damage_schedule` once and writes `scheduledEvents`,
-   sorted, with `ruleVersion` set to the generator's version (`road-damage-1.0`).
+   sorted, and records the generator's version (`road-damage-1.0`) in `damageRuleVersion`.
+   `ruleVersion` is not changed.
 4. `scheduledEvents` written by hand in a scenario file are rejected with
    `ScenarioLoadError`, so the schedule has one source.
 5. `load_scheduled_events` applies the events due at `state.tick`, per ADR-0003.
@@ -27,6 +28,7 @@ at run time and `load_scheduled_events` is a placeholder.
 - An invalid scenario never runs. Every committed scenario must pass, and the catalog
   test keeps checking that.
 - A check that proves too strict is relaxed, not downgraded to a warning.
-- `ruleVersion` names only the damage rule. When a second rule set (for example the victim
-  rules) needs a version, revisit this decision.
+- `ruleVersion` keeps naming the whole rule set (earthquake, triage, health; contract §5.2).
+  `damageRuleVersion` names only the damage rule. A later rule set that needs its own
+  version gets its own field.
 - Item 2 is a contract change and needs a note to Gamal.
