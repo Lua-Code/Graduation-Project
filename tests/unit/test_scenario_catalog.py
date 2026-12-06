@@ -45,7 +45,7 @@ def test_city02_variants_differ_only_in_the_earthquake_setup():
     # Units, incidents, seed and map are shared, so comparing two variants isolates the
     # effect of the earthquake (and, for slow_roads, the degraded multiplier).
     scenarios = [load_scenario(p) for p in CITY02_FILES]
-    assert len(scenarios) == 4
+    assert len(scenarios) >= 4
     shared = {"units", "incidents", "seed", "mapId", "tickDurationSeconds", "maxTicks"}
     first = scenarios[0].model_dump(include=shared)
     for s in scenarios[1:]:

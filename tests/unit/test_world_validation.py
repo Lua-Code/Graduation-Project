@@ -1,5 +1,3 @@
-import pytest
-
 from drsim.shared.schemas import MapDefinition, ScenarioConfig
 from drsim.simulation.world.validation import validate_map, validate_scenario
 
@@ -166,11 +164,6 @@ def test_valid_scenario_has_no_problems():
     assert validate_scenario(_scenario(), _map()) == ()
 
 
-def test_wrong_map_is_reported():
-    problems = validate_scenario(_scenario(mapId="other"), _map())
-    assert problems == ("Scenario expects map other, got tiny",)
-
-
 def test_duplicate_ids_are_reported():
     unit = {"unitId": "u1", "unitType": "fire", "nodeId": "a"}
     scenario = _scenario(
@@ -180,26 +173,6 @@ def test_duplicate_ids_are_reported():
     problems = validate_scenario(scenario, _map())
     assert "Unit ID u1 is used more than once" in problems
     assert "Incident ID i1 is used more than once" in problems
-
-
-def test_epicentre_outside_map_is_reported():
-    quake = {"magnitude": 6.0, "epicenterX": 500, "epicenterY": 50}
-    problems = validate_scenario(_scenario(earthquake=quake), _map())
-    assert problems == ("Earthquake epicentre is outside the map",)
-
-
-@pytest.mark.parametrize(
-    "overrides, expected",
-    [
-        (
-            {"units": [{"unitId": "u1", "unitType": "fire", "nodeId": "zz"}]},
-            "Unit u1 is on unknown node zz",
-        ),
-        ({"incidents": [_incident("i1", "zz")]}, "Incident i1 is on unknown node zz"),
-    ],
-)
-def test_unknown_nodes_are_reported(overrides, expected):
-    assert validate_scenario(_scenario(**overrides), _map()) == (expected,)
 
 
 def test_incident_no_unit_can_reach_is_reported():
@@ -223,9 +196,14 @@ def test_incident_that_cannot_reach_hospital_is_reported():
 
 def test_problems_are_in_stable_order():
     scenario = _scenario(
-        incidents=[_incident("i2", "zz"), _incident("i1", "yy")],
+        incidents=[
+            _incident("i2", "b"),
+            _incident("i2", "b"),
+            _incident("i1", "b"),
+            _incident("i1", "b"),
+        ],
     )
     assert validate_scenario(scenario, _map()) == (
-        "Incident i1 is on unknown node yy",
-        "Incident i2 is on unknown node zz",
+        "Incident ID i1 is used more than once",
+        "Incident ID i2 is used more than once",
     )

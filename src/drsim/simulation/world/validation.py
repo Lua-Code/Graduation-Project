@@ -1,14 +1,16 @@
 """Semantic checks for maps and scenarios (Module B).
 
-The Pydantic schemas check each field and the loader checks that IDs refer to real nodes.
-This module checks that a map and scenario make sense *as a simulation*:
+The Pydantic schemas check each field. ``load_scenario_with_map`` checks the map ID,
+that the epicentre is inside the map, and that units and incidents stand on real nodes.
+This module adds the checks that a map and scenario make sense *as a simulation*:
 
 * every road is at least as long as the straight line between its ends;
 * with the map's initial road states, every node can reach every other node;
 * the map has at least one hospital, and zones lie inside the map;
-* scenario IDs are unique, every unit and incident stands on a real node, and the
-  epicentre is inside the map;
+* unit and incident IDs are unique;
 * every incident can be reached by at least one unit and can reach a hospital.
+
+It is not called by the loader (yet); tests and tools call it on loaded scenarios.
 
 Each function returns a tuple of human-readable problems (empty when valid), in a
 stable order, so a test or tool can report every problem at once.
@@ -84,36 +86,18 @@ def validate_map(map_def: MapDefinition) -> tuple[str, ...]:
 def validate_scenario(scenario: ScenarioConfig, map_def: MapDefinition) -> tuple[str, ...]:
     """Problems with a scenario on the given map; empty if it can be run.
 
-    Checks the scenario only. Call ``validate_map`` for problems with the map itself.
+    Expects a scenario and map that ``load_scenario_with_map`` accepted (matching map ID,
+    epicentre inside the map, every unit and incident on a real node). Checks the
+    scenario only; call ``validate_map`` for problems with the map itself.
     """
     problems: list[str] = []
-
-    if scenario.mapId != map_def.mapId:
-        problems.append(f"Scenario expects map {scenario.mapId}, got {map_def.mapId}")
 
     for dupe in _duplicates([u.unitId for u in scenario.units]):
         problems.append(f"Unit ID {dupe} is used more than once")
     for dupe in _duplicates([i.incidentId for i in scenario.incidents]):
         problems.append(f"Incident ID {dupe} is used more than once")
 
-    quake = scenario.earthquake
-    if not (
-        0 <= quake.epicenterX <= map_def.widthMeters
-        and 0 <= quake.epicenterY <= map_def.heightMeters
-    ):
-        problems.append("Earthquake epicentre is outside the map")
-
-    node_ids = {n.nodeId for n in map_def.nodes}
-    for unit in sorted(scenario.units, key=lambda u: u.unitId):
-        if unit.nodeId not in node_ids:
-            problems.append(f"Unit {unit.unitId} is on unknown node {unit.nodeId}")
     incidents = sorted(scenario.incidents, key=lambda i: i.incidentId)
-    for incident in incidents:
-        if incident.nodeId not in node_ids:
-            problems.append(f"Incident {incident.incidentId} is on unknown node {incident.nodeId}")
-    if problems:
-        return tuple(problems)  # reachability needs every node to exist
-
     graph = RoadGraph.from_map(map_def)
     states = _initial_states(map_def)
     unit_nodes = sorted({u.nodeId for u in scenario.units})
