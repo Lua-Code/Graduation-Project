@@ -288,6 +288,30 @@ def test_scenario_event_at_max_tick_allowed():
 def test_scenario_schedule_invalid(override, message):
     with pytest.raises(ValidationError, match=message):
         ScenarioConfig(**_scenario(**override))
+        
+@pytest.mark.parametrize(
+    "field,label",
+    [("units", "unitId"), ("incidents", "incidentId")],
+)
+def test_scenario_duplicate_ids_rejected(field, label):
+    data = _scenario()
+    first = data[field][0]
+    data[field] = [first, first]
+    with pytest.raises(ValidationError, match=rf"{label} must be unique"):
+        ScenarioConfig(**data)
+
+
+def test_scenario_duplicate_ids_lists_every_duplicate():
+    data = _scenario()
+    unit = data["units"][0]
+    data["units"] = [
+        {**unit, "unitId": "dup-b"},
+        {**unit, "unitId": "dup-b"},
+        {**unit, "unitId": "dup-a"},
+        {**unit, "unitId": "dup-a"},
+    ]
+    with pytest.raises(ValidationError, match=r"unitId must be unique.*dup-a.*dup-b"):
+        ScenarioConfig(**data)
 
 
 # ---------- map ----------

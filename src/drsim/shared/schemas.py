@@ -106,6 +106,12 @@ class ScenarioConfig(ContractModel):
         if list(events) != sorted(events, key=lambda event: (event.tick, event.orderKey)):
             raise ValueError("Scheduled events must be sorted by (tick,orderKey)")
         return self
+    
+    @model_validator(mode="after")
+    def validateUniqueIds(self) -> "ScenarioConfig":
+        _requireUnique([unit.unitId for unit in self.units], "unitId")
+        _requireUnique([incident.incidentId for incident in self.incidents], "incidentId")
+        return self
 
 
 # ---------- command payloads ----------
@@ -312,8 +318,16 @@ class MapZone(ContractModel):
 
 
 def _requireUnique(ids: list[str], label: str) -> None:
-    if len(ids) != len(set(ids)):
-        raise ValueError(f"{label} must be unique, but duplicates were found")
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for item in ids:
+        if item in seen:
+            duplicates.add(item)
+        seen.add(item)
+    if duplicates:
+        raise ValueError(
+            f"{label} must be unique, but duplicates were found: {sorted(duplicates)}"
+        )
 
 
 class MapDefinition(ContractModel):
