@@ -236,6 +236,7 @@ def _event(tick=0, key="000000-e3", **overrides):
 def test_scenario_rule_version_and_schedule_defaults():
     s = ScenarioConfig(**_scenario())
     assert s.ruleVersion == DEFAULT_RULE_VERSION
+    assert s.damageRuleVersion is None
     assert s.scheduledEvents == ()
     assert s.schemaVersion == "1.0"
 
@@ -252,6 +253,13 @@ def test_scenario_schedule_roundtrip():
     assert roundtrip(s) == s
 
 
+def test_scenario_damage_rule_version_roundtrip():
+    s = ScenarioConfig(**_scenario(damageRuleVersion="road-damage-1.0"))
+    assert s.damageRuleVersion == "road-damage-1.0"
+    assert s.ruleVersion == DEFAULT_RULE_VERSION
+    assert roundtrip(s) == s
+
+
 def test_scenario_event_at_max_tick_allowed():
     s = ScenarioConfig(**_scenario(maxTicks=50, scheduledEvents=[_event(50, "000050-e3")]))
     assert s.scheduledEvents[0].tick == 50
@@ -261,6 +269,7 @@ def test_scenario_event_at_max_tick_allowed():
     "override,message",
     [
         ({"ruleVersion": ""}, "at least 1 character"),
+        ({"damageRuleVersion": ""}, "at least 1 character"),
         ({"scheduledEvents": [_event(tick=3601)]}, "exceeds maxTicks"),
         ({"scheduledEvents": [_event(tick=-1)]}, "greater than or equal to 0"),
         ({"scheduledEvents": [_event(0, "k"), _event(1, "k")]}, "orderKey must be unique"),

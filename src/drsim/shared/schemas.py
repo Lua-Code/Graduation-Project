@@ -87,6 +87,7 @@ class ScenarioConfig(ContractModel):
         default=DEFAULT_DEGRADED_TRAVEL_MULTIPLIER, gt=1.0, allow_inf_nan=False
     )
     ruleVersion: NonEmptyId = DEFAULT_RULE_VERSION
+    damageRuleVersion: NonEmptyId | None = None
     earthquake: EarthquakeConfig
     units: tuple[UnitSpec, ...] = Field(min_length=1)
     incidents: tuple[IncidentSpec, ...] = Field(min_length=1)
