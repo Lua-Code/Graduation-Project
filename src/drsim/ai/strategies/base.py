@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from drsim.shared.enums import IncidentStatus, UnitStatus
+from drsim.shared.enums import IncidentStatus, UnitStatus, UnitType, VictimHealth, VictimStatus
 from drsim.shared.schemas import Recommendation, Scalar
 
 
@@ -10,6 +10,7 @@ class UnitView:
     unit_id: str
     node_id: str
     status: UnitStatus
+    unit_type: UnitType
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,23 @@ class IncidentView:
     priority: int
     status: IncidentStatus
     created_tick: int
+    required_unit_type: UnitType | None
+
+
+@dataclass(frozen=True)
+class VictimView:
+    """Read-only, current-tick facts about one victim.
+
+    Mirrors the public VictimSummary in the snapshot. Severity and future
+    health are not included on purpose: strategies only see what an operator
+    could see right now.
+    """
+
+    victim_id: str
+    incident_id: str
+    status: VictimStatus
+    health_state: VictimHealth
+    health: float  # 0-100, illustrative simulator value
 
 
 class StrategyContext(Protocol):
@@ -40,6 +58,10 @@ class StrategyContext(Protocol):
         """Return read-only information about all incidents."""
         ...
 
+    def get_victims(self) -> tuple[VictimView, ...]:
+        """Return read-only, current-tick information about all victims."""
+        ...
+
     def get_travel_ticks(
         self,
         start_node_id: str,
@@ -53,7 +75,7 @@ class StrategyContext(Protocol):
         unit_id: str,
         incident_id: str,
     ) -> bool:
-        """Check feasibility using Dispatch's shared validator."""
+        """Return True if assigning the unit to the incident is feasible."""
         ...
 
 

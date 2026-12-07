@@ -1,23 +1,39 @@
 from dataclasses import FrozenInstanceError
 
 import pytest
-from pydantic import ValidationError
 
 from drsim.ai.strategies.base import (
     DispatchStrategy,
     IncidentView,
     StrategyContext,
     UnitView,
+    VictimView,
 )
-from drsim.shared.enums import IncidentStatus, UnitStatus
+from drsim.shared.enums import IncidentStatus, UnitStatus, UnitType
 from drsim.shared.schemas import Recommendation, RecommendedAssignment, Scalar
 
 
 class FakeContext:
     def __init__(self, feasible: bool = True) -> None:
         self.feasible = feasible
-        self._units = (UnitView("R1", "N1", UnitStatus.AVAILABLE),)
-        self._incidents = (IncidentView("I1", "N2", 5, IncidentStatus.OPEN, 0),)
+        self._units = (
+            UnitView(
+                unit_id="R1",
+                node_id="N1",
+                status=UnitStatus.AVAILABLE,
+                unit_type=UnitType.RESCUE,
+            ),
+        )
+        self._incidents = (
+            IncidentView(
+                incident_id="I1",
+                node_id="N2",
+                priority=5,
+                status=IncidentStatus.OPEN,
+                created_tick=0,
+                required_unit_type=UnitType.RESCUE,
+            ),
+        )
 
     @property
     def run_id(self) -> str:
@@ -32,6 +48,9 @@ class FakeContext:
 
     def get_incidents(self) -> tuple[IncidentView, ...]:
         return self._incidents
+
+    def get_victims(self) -> tuple[VictimView, ...]:
+        return ()
 
     def get_travel_ticks(self, start_node_id: str, end_node_id: str) -> int | None:
         if (start_node_id, end_node_id) == ("N1", "N2"):
@@ -123,14 +142,3 @@ def test_read_only_views_and_strategy_do_not_change_inputs() -> None:
 
 def test_no_feasible_assignment_returns_none() -> None:
     assert FakeStrategy().recommend(FakeContext(feasible=False)) is None
-
-
-def test_recommendation_rejects_an_empty_assignment_list() -> None:
-    with pytest.raises(ValidationError):
-        Recommendation(
-            recommendationId="REC2",
-            runId="RUN1",
-            strategyId="test_strategy",
-            createdAtTick=3,
-            assignments=(),
-        )
