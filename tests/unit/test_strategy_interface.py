@@ -17,7 +17,7 @@ class FakeContext:
     def __init__(self, feasible: bool = True) -> None:
         self.feasible = feasible
         self._units = (UnitView("R1", "N1", UnitStatus.AVAILABLE),)
-        self._incidents = (IncidentView("I1", "N2", 5, IncidentStatus.OPEN),)
+        self._incidents = (IncidentView("I1", "N2", 5, IncidentStatus.OPEN, 0),)
 
     @property
     def run_id(self) -> str:
