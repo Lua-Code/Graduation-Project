@@ -17,6 +17,8 @@ from drsim.shared.schemas import (
     CommandResult,
     MapDefinition,
     Recommendation,
+    RunMetrics,
+    RunSummary,
     ScenarioConfig,
     SimulationCommand,
 )
@@ -413,3 +415,115 @@ def test_loader_rejects_epicenter_outside_map(tmp_path):
     moved.write_text(data.replace('"epicenterX": 1000', '"epicenterX": 99999'), encoding="utf-8")
     with pytest.raises(ScenarioLoadError):
         load_scenario_with_map(moved, SCENARIOS / "maps")
+
+# ---------- run metrics / run summary (Evaluation) ----------
+
+def _metrics(**overrides):
+    data = {
+        "totalIncidents": 3,
+        "respondedCount": 2,
+        "noResponseCount": 1,
+        "meanResponseSeconds": 55.0,
+        "p90ResponseSeconds": 70.0,
+        "rescuedCount": 2,
+        "rescuedRatio": 2 / 3,
+        "transportedCount": 1,
+        "transportedRatio": 1 / 3,
+        "deceasedCount": 1,
+        "mortalityRatio": 1 / 3,
+        "unresolvedCount": 1,
+        "unitUtilization": 0.6,
+        "commandsApplied": 3,
+        "commandsRejected": 1,
+        "feasibilityRate": 0.75,
+        "rejectionsByCode": {"ROUTE_INFEASIBLE": 1},
+    }
+    data.update(overrides)
+    return data
+
+
+def _summary(**overrides):
+    data = {
+        "runId": "run1",
+        "scenarioId": "s1",
+        "seed": 42,
+        "strategyId": "baseline",
+        "strategyVersion": "0.1",
+        "ruleVersion": "mvp-1.0",
+        "stopReason": "max_ticks",
+        "finalTick": 10,
+        "stateHash": "abc123",
+        "wallClockMs": 1.5,
+        "metrics": _metrics(),
+    }
+    data.update(overrides)
+    return data
+
+
+def test_run_summary_valid_roundtrip():
+    s = RunSummary(**_summary())
+    assert s.schemaVersion == "1.0"
+    assert s.metrics.totalIncidents == 3
+    assert roundtrip(s) == s
+
+
+def test_run_metrics_empty_run_allows_none_values():
+    m = RunMetrics(
+        totalIncidents=0,
+        respondedCount=0,
+        noResponseCount=0,
+        rescuedCount=0,
+        transportedCount=0,
+        deceasedCount=0,
+        unresolvedCount=0,
+        commandsApplied=0,
+        commandsRejected=0,
+    )
+    assert m.meanResponseSeconds is None and m.feasibilityRate is None
+    assert m.rejectionsByCode == {}
+    assert roundtrip(m) == m
+
+
+@pytest.mark.parametrize(
+    "override,message",
+    [
+        ({"unitUtilization": 1.5}, "less than or equal to 1"),
+        ({"feasibilityRate": -0.1}, "greater than or equal to 0"),
+        ({"noResponseCount": 5}, "must equal totalIncidents"),
+        ({"rescuedCount": 4}, "cannot be greater than totalIncidents"),
+        ({"rejectionsByCode": {"ROUTE_INFEASIBLE": 2}}, "must add up to commandsRejected"),
+        ({"totalIncidents": -1}, "greater than or equal to 0"),
+        ({"unknownField": 1}, "Extra inputs are not permitted"),
+    ],
+)
+def test_run_metrics_invalid(override, message):
+    with pytest.raises(ValidationError, match=message):
+        RunMetrics(**_metrics(**override))
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"runId": ""},
+        {"stateHash": ""},
+        {"seed": -1},
+        {"wallClockMs": -1.0},
+        {"unknownField": 1},
+    ],
+)
+def test_run_summary_invalid(override):
+    with pytest.raises(ValidationError):
+        RunSummary(**_summary(**override))
+
+
+def test_run_summary_requires_state_hash():
+    data = _summary()
+    del data["stateHash"]
+    with pytest.raises(ValidationError):
+        RunSummary(**data)
+
+
+def test_run_summary_is_frozen():
+    s = RunSummary(**_summary())
+    with pytest.raises(ValidationError):
+        s.seed = 99
