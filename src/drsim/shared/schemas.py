@@ -348,3 +348,51 @@ class MapDefinition(ContractModel):
                 raise ValueError(f"Facility {f.facilityId} references an unknown node")
 
         return self
+type Ratio = Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class RunMetrics(ContractModel):
+    schemaVersion: Literal["1.0"] = "1.0"
+    totalIncidents: NonNegativeInt
+    respondedCount: NonNegativeInt
+    noResponseCount: NonNegativeInt
+    meanResponseSeconds: NonNegativeFloat | None = None
+    p90ResponseSeconds: NonNegativeFloat | None = None
+    rescuedCount: NonNegativeInt
+    rescuedRatio: Ratio | None = None
+    transportedCount: NonNegativeInt
+    transportedRatio: Ratio | None = None
+    deceasedCount: NonNegativeInt
+    mortalityRatio: Ratio | None = None  # illustrative health model, not a forecast
+    unresolvedCount: NonNegativeInt
+    unitUtilization: Ratio | None = None
+    commandsApplied: NonNegativeInt
+    commandsRejected: NonNegativeInt
+    feasibilityRate: Ratio | None = None
+    rejectionsByCode: dict[str, NonNegativeInt] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validateCounts(self) -> "RunMetrics":
+        if self.respondedCount + self.noResponseCount != self.totalIncidents:
+            raise ValueError("respondedCount + noResponseCount must equal totalIncidents")
+        for name in ("rescuedCount", "transportedCount", "deceasedCount", "unresolvedCount"):
+            if getattr(self, name) > self.totalIncidents:
+                raise ValueError(f"{name} cannot be greater than totalIncidents")
+        if sum(self.rejectionsByCode.values()) != self.commandsRejected:
+            raise ValueError("rejectionsByCode must add up to commandsRejected")
+        return self
+
+
+class RunSummary(ContractModel):
+    schemaVersion: Literal["1.0"] = "1.0"
+    runId: NonEmptyId
+    scenarioId: NonEmptyId
+    seed: NonNegativeInt
+    strategyId: NonEmptyId
+    strategyVersion: NonEmptyId
+    ruleVersion: NonEmptyId
+    stopReason: NonEmptyId
+    finalTick: NonNegativeInt
+    stateHash: NonEmptyId
+    wallClockMs: NonNegativeFloat | None = None  # strategy runtime, NOT simulated time
+    metrics: RunMetrics
