@@ -30,7 +30,7 @@ def initial_health(severity: Severity, rules: IncidentRules) -> float:
 
 
 def health_state(health: float, rules: IncidentRules) -> VictimHealth:
-    if health <= 0:
+    if health <= rules.death_threshold:
         return VictimHealth.DEAD
     if health >= rules.stable_from:
         return VictimHealth.STABLE
