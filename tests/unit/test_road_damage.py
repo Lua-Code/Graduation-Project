@@ -130,9 +130,6 @@ def test_different_seeds_give_different_schedules():
     assert len(schedules) > 1
 
 
-# moved def test_schedule_is_independent_of_pythonhashseed() to determinism/test_road_damage_hashseed.py
-
-
 def test_one_edge_outcome_does_not_shift_other_edges():
     scenario, map_def = _fixture()
     # Pre-block e3 in the map: it gets no events, but every other edge must be unchanged.
