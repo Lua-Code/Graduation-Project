@@ -1,6 +1,3 @@
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -133,22 +130,7 @@ def test_different_seeds_give_different_schedules():
     assert len(schedules) > 1
 
 
-def test_schedule_is_independent_of_pythonhashseed():
-    code = (
-        "from drsim.simulation.world.loader import load_scenario_with_map as load;"
-        "from drsim.simulation.world.hazards.road_damage import generate_road_damage_schedule;"
-        f"s, m = load(r'{ROOT / 'scenarios' / 'earthquake_small.json'}',"
-        f" r'{ROOT / 'scenarios' / 'maps'}');"
-        "print(generate_road_damage_schedule(s, m))"
-    )
-    outputs = set()
-    for hash_seed in ("0", "1", "12345"):
-        env = {**os.environ, "PYTHONHASHSEED": hash_seed}
-        result = subprocess.run(
-            [sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True
-        )
-        outputs.add(result.stdout)
-    assert len(outputs) == 1
+# moved def test_schedule_is_independent_of_pythonhashseed() to determinism/test_road_damage_hashseed.py
 
 
 def test_one_edge_outcome_does_not_shift_other_edges():
@@ -202,8 +184,11 @@ def test_blocked_share_one_blocks_every_damaged_road_with_no_collapse(seed):
 
 def test_degraded_roads_can_collapse_later_within_window():
     _, map_def = _fixture()
+    scenario = _scenario()
+    _assert_near_edges_are_certain_to_be_damaged(scenario, map_def)
+
     rule = RoadDamageRule(blocked_share=0.0, secondary_collapse_probability=1.0)
-    schedule = generate_road_damage_schedule(_scenario(), map_def, rule)
+    schedule = generate_road_damage_schedule(scenario, map_def, rule)
 
     initial = [e for e in schedule.events if e.cause is DamageCause.INITIAL_DAMAGE]
     later = [e for e in schedule.events if e.cause is DamageCause.SECONDARY_COLLAPSE]
@@ -334,9 +319,12 @@ def test_routes_avoid_roads_blocked_by_the_earthquake():
 
 def test_full_isolation_makes_incident_node_unreachable():
     _, map_def = _fixture()
+    scenario = _scenario()
+    _assert_near_edges_are_certain_to_be_damaged(scenario, map_def)
+
     graph = RoadGraph.from_map(map_def)
     rule = RoadDamageRule(blocked_share=1.0)
-    schedule = generate_road_damage_schedule(_scenario(), map_def, rule)
+    schedule = generate_road_damage_schedule(scenario, map_def, rule)
     states = _initial_states(map_def)
     _apply(states, road_changes_at(schedule, states, 0))
 
