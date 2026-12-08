@@ -65,7 +65,8 @@ def derive_incident_status(
             return IncidentStatus.FAILED
         return IncidentStatus.RESOLVED
     if has_active_assignment or any(
-        v.rescue_progress_ticks > 0 or v.status == VictimStatus.IN_TRANSIT for v in victims
+        v.status in (VictimStatus.AWAITING_TRANSPORT, VictimStatus.IN_TRANSIT)
+        for v in victims
     ):
         return IncidentStatus.IN_PROGRESS
     return IncidentStatus.OPEN

@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field, replace
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 
 from drsim.shared.enums import (
     ErrorCode,
@@ -116,6 +116,38 @@ class Victim:
     status: VictimStatus = VictimStatus.TRAPPED
     rescue_progress_ticks: int = 0
     destination_hospital_id: str | None = None
+
+
+class TaskStage(StrEnum):
+    RESCUE = "rescue"
+    TRANSPORT = "transport"
+
+
+@dataclass(frozen=True)
+class VictimAssignment:
+    unit_id: str
+    victim_id: str
+    incident_id: str
+    stage: TaskStage
+
+
+class TransportRequestStatus(StrEnum):
+    PENDING = "pending"
+    ASSIGNED = "assigned"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+@dataclass(frozen=True)
+class TransportRequest:
+    victim_id: str
+    incident_id: str
+    created_tick: int
+    status: TransportRequestStatus = TransportRequestStatus.PENDING
+
+    @property
+    def request_id(self) -> str:
+        return f"transport:{self.victim_id}"
 
 
 @dataclass(frozen=True)
