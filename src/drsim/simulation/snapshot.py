@@ -1,11 +1,19 @@
 from drsim.shared.schemas import EdgeSummary, SimulationSnapshot, UnitSummary
-from drsim.simulation.entities.incident_models import DEFAULT_RULES
-from drsim.simulation.entities.incident_rules import to_incident_summary, to_victim_summary
+from drsim.simulation.entities.incident_rules import (
+    TERMINAL_STATUSES,
+    to_incident_summary,
+    to_victim_summary,
+)
 from drsim.simulation.state import SimulationState
 
 
 def build_snapshot(state: SimulationState) -> SimulationSnapshot:
     pos = state.node_pos
+    active_incidents = {
+        assignment.incident_id
+        for assignment in state.assignments.values()
+        if state.victims[assignment.victim_id].status not in TERMINAL_STATUSES
+    }
 
     return SimulationSnapshot(
         runId=state.run_id,
@@ -28,13 +36,13 @@ def build_snapshot(state: SimulationState) -> SimulationSnapshot:
                 inc,
                 [state.victims[v] for v in inc.victim_ids],
                 *pos[inc.node_id],
-                any(u.assigned_incident_id == inc.incident_id for u in state.units.values()),
-                DEFAULT_RULES,
+                inc.incident_id in active_incidents,
+                state.rules,
             )
             for inc in (state.incidents[k] for k in sorted(state.incidents))
         ),
         victims=tuple(
-            to_victim_summary(state.victims[k], DEFAULT_RULES) for k in sorted(state.victims)
+            to_victim_summary(state.victims[k], state.rules) for k in sorted(state.victims)
         ),
         edges=tuple(
             EdgeSummary(
