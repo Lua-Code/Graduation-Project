@@ -1,4 +1,5 @@
-from dataclasses import replace
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 
 from drsim.shared.enums import EventType, VictimStatus
 from drsim.shared.schemas import Scalar
@@ -86,8 +87,8 @@ def update_health(victim: Victim, rules: IncidentRules) -> VictimTransition:
     before = health_state(victim.health, rules)
     after = health_state(new_health, rules)
 
-    if new_health <= 0.0:
-        dead = replace(victim, health=0.0, status=VictimStatus.DEAD)
+    if new_health <= rules.death_threshold:
+        dead = replace(victim, health=new_health, status=VictimStatus.DEAD)
         return VictimTransition(
             dead,
             (
@@ -110,3 +111,23 @@ def update_health(victim: Victim, rules: IncidentRules) -> VictimTransition:
             ),
         )
     return VictimTransition(updated)
+
+
+@dataclass(frozen=True)
+class HealthPhaseResult:
+    victims: dict[str, Victim]
+    events: tuple[DomainEvent, ...]
+
+
+def apply_health_phase(victims: Mapping[str, Victim], rules: IncidentRules) -> HealthPhaseResult:
+    """Run update_health for every victim in sorted ID order (stable, deterministic).
+
+    Pure: the input mapping is not modified. The engine stores the result.
+    """
+    updated: dict[str, Victim] = {}
+    events: list[DomainEvent] = []
+    for victim_id in sorted(victims):
+        transition = update_health(victims[victim_id], rules)
+        updated[victim_id] = transition.victim
+        events.extend(transition.events)
+    return HealthPhaseResult(updated, tuple(events))
