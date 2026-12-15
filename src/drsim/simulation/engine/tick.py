@@ -1,3 +1,6 @@
+from drsim.shared.enums import EventType
+from drsim.simulation.engine.victim_workflows import cancel_deceased_work, update_workflows
+from drsim.simulation.entities.incident_workflow import apply_health_phase
 from drsim.simulation.state import SimulationState
 
 
@@ -6,9 +9,17 @@ def apply_operator_commands(state: SimulationState) -> None: ...
 def apply_automated_commands(state: SimulationState) -> None: ...
 def apply_hazards(state: SimulationState) -> None: ...
 def update_movement(state: SimulationState) -> None: ...
-def update_workflows(state: SimulationState) -> None: ...
-def update_victim_health(state: SimulationState) -> None: ...
 def check_end_condition(state: SimulationState) -> None: ...
+
+
+def update_victim_health(state: SimulationState) -> None:
+    """Health phase (guide step 8). The only place victim health changes."""
+    result = apply_health_phase(state.victims, state.rules)
+    state.victims.update(result.victims)
+    for event in result.events:
+        state.events.append((state.tick, event))
+        if event.type == EventType.VICTIM_DIED:
+            cancel_deceased_work(state, event.entity_id)
 
 
 # Fixed phase order
