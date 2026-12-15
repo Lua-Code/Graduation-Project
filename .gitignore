@@ -35,3 +35,5 @@ coverage/
 outputs/
 artifacts/
 *.prof
+
+CLAUDE.local.md
