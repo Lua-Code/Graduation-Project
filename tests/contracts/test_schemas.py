@@ -387,6 +387,11 @@ def test_recommendation_invalid(override):
         Recommendation(**_rec(**override))
 
 
+def test_recommendation_rejects_an_empty_assignment_list():
+    with pytest.raises(ValidationError, match="assignments"):
+        Recommendation(**_rec(assignments=[]))
+
+
 # ---------- example files + loader ----------
 
 

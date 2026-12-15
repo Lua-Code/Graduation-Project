@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from drsim.shared.enums import IncidentStatus, UnitStatus
+from drsim.shared.enums import IncidentStatus, UnitStatus, UnitType
 from drsim.shared.schemas import Recommendation, Scalar
 
 
@@ -10,6 +10,7 @@ class UnitView:
     unit_id: str
     node_id: str
     status: UnitStatus
+    unit_type: UnitType
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class IncidentView:
     priority: int
     status: IncidentStatus
     created_tick: int
+    required_unit_type: UnitType | None
 
 
 class StrategyContext(Protocol):
@@ -53,7 +55,7 @@ class StrategyContext(Protocol):
         unit_id: str,
         incident_id: str,
     ) -> bool:
-        """Check feasibility using Dispatch's shared validator."""
+        """Return True if assigning the unit to the incident is feasible."""
         ...
 
 

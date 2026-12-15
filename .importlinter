@@ -10,3 +10,11 @@ forbidden_modules =
     drsim.ai
     drsim.backend
     drsim.evaluation
+
+[importlinter:contract:ai-boundary]
+name = AI strategies read the simulation only through StrategyContext
+type = forbidden
+source_modules =
+    drsim.ai
+forbidden_modules =
+    drsim.simulation
