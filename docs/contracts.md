@@ -108,3 +108,39 @@ When changing a shared contract:
 3. Update the example JSON files.
 4. Update this document.
 5. Mention the change in the pull request so dependent modules can adapt.
+
+### Unit entities
+
+Scenario units may set `capabilities` and `availableFromTick` (default 0).
+Omitted capabilities default to rescue for rescue units, transport for ambulances,
+and an empty list for fire units. An explicit empty list grants no task capability.
+Dispatch can call `unit.is_available(tick, capability)` to check current status,
+assignment, movement, availability tick and the requested capability.
+
+The engine stores the value returned by a unit transition. During edge traversal
+`node_id` is the last reached road node. Movement records the edge ID, destination
+node, elapsed ticks and total traversal ticks. Edge entry uses live passability
+and the scenario travel-time multiplier. Arrival commits the destination node and
+clears traversal. Recovery to available clears the assignment and traversal at
+the last reached node.
+
+### Assignment lifecycle
+
+For incidents with one victim, `assign_unit` still takes only `unitId` and
+`incidentId`. The incident identifies the victim. A trapped victim requires a
+rescue assignment, and a victim awaiting transport requires a transport
+assignment. Each task requires the corresponding unit capability. Assignment
+requests for incidents with multiple victims return `INVALID_PAYLOAD`.
+
+The read-only assignment validator returns one primary error. Its check order
+is unit ID, incident ID, victim association, terminal victim state, active
+assignment conflicts, actionable workflow stage, unit availability, task
+capability, then road reachability to the incident using live edge states.
+Transport destination selection is handled when planning the trip to a hospital.
+
+An accepted assignment creates an active record with its stable ID, unit,
+incident, victim, task and assignment tick. The engine applies the unit
+transition together with the assignment after revalidation. Active assignments
+can end as completed, cancelled or failed. Completion follows the corresponding
+victim workflow transition. Ending an assignment releases the unit and records
+the end tick. Terminal records remain in run state for audit and evaluation.
