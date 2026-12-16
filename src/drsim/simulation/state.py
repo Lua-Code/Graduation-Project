@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from drsim.shared.enums import EdgeState, RunStatus
 from drsim.shared.schemas import MapDefinition, MapFacility, ScenarioConfig, SimulationCommand
+from drsim.simulation.entities.assignments import Assignment
 from drsim.simulation.entities.incident_models import DEFAULT_RULES, Incident, Victim
 from drsim.simulation.entities.incident_rules import initial_health, severity_from_priority
 from drsim.simulation.entities.units import UnitState
@@ -24,6 +25,7 @@ class SimulationState:
     edge_states: dict[str, EdgeState] = field(default_factory=dict)
     command_queue: list[SimulationCommand] = field(default_factory=list)
     seen_command_ids: set[str] = field(default_factory=set)
+    assignments: dict[str, Assignment] = field(default_factory=dict)
 
 
 def initialize_state(
