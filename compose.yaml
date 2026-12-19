@@ -1,0 +1,39 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+
+    environment:
+      APP_ENV: "${APP_ENV:-development}"
+      API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import http.client
+          import os
+          import sys
+
+          port = int(os.environ["API_PORT"])
+          conn = http.client.HTTPConnection(
+              "127.0.0.1", port, timeout=2
+          )
+          try:
+              conn.request("GET", "/health")
+              sys.exit(0 if conn.getresponse().status == 200 else 1)
+          finally:
+              conn.close()
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+    stop_grace_period: 10s

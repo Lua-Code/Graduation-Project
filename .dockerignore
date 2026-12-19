@@ -1,0 +1,7 @@
+# Ignore everything except the exact files docker/backend.Dockerfile copies.
+# Do not re-include folders (such as "!src/"): that also re-includes caches and local files in them.
+**
+!pyproject.toml
+!README.md
+!docker/backend-requirements.txt
+!src/drsim/**/*.py

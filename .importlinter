@@ -1,5 +1,6 @@
 [importlinter]
 root_package = drsim
+include_external_packages = True
 
 [importlinter:contract:simulation-boundary]
 name = Simulation cannot depend on higher-level layers
@@ -10,3 +11,25 @@ forbidden_modules =
     drsim.ai
     drsim.backend
     drsim.evaluation
+
+[importlinter:contract:shared-independence]
+name = Shared contracts cannot depend on other drsim layers
+type = forbidden
+source_modules =
+    drsim.shared
+forbidden_modules =
+    drsim.ai
+    drsim.backend
+    drsim.evaluation
+    drsim.simulation
+
+[importlinter:contract:transport-independence]
+name = Simulation and shared contracts cannot depend on HTTP or WebSocket frameworks
+type = forbidden
+source_modules =
+    drsim.shared
+    drsim.simulation
+forbidden_modules =
+    fastapi
+    starlette
+    uvicorn
